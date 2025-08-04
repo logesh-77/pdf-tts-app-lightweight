@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Read Aloud - Lightweight TTS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        .control-panel {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            height: fit-content;
+        }
+
+        .text-panel {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .api-config {
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #555;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-top: 5px;
+        }
+
+        .status-connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 15px;
+            padding: 40px 20px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f0f0ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #f0f0ff;
+            transform: scale(1.02);
+        }
+
+        .upload-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .upload-btn:hover {
+            background: #5a6fd8;
+        }
+
+        .upload-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .file-info {
+            margin-top: 15px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .playback-controls {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .control-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .control-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .control-btn:hover {
+            background: #5a6fd8;
+            transform: scale(1.1);
+        }
+
+        .control-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .play-btn {
+            width: 80px;
+            height: 80px;
+            font-size: 1.5rem;
+        }
+
+        .progress-info {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .text-content {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            padding: 20px;
+            background: white;
+        }
+
+        .sentence {
+            display: block;
+            padding: 12px;
+            margin: 5px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            line-height: 1.6;
+        }
+
+        .sentence:hover {
+            background: #f0f0ff;
+        }
+
+        .sentence.active {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border-left: 4px solid #fff;
+            transform: translateX(5px);
+        }
+
+        .sentence.playing {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .instructions {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+
+        .instructions h3 {
+            color: #856404;
+            margin-bottom: 15px;
+        }
+
+        .instructions ol {
+            color: #856404;
+            padding-left: 20px;
+        }
+
+        .instructions li {
+            margin-bottom: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .control-buttons {
+                gap: 10px;
+            }
+            
+            .control-btn {
+                width: 50px;
+                height: 50px;
+            }
+            
+            .play-btn {
+                width: 70px;
+                height: 70px;
+            }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 PDF Read Aloud</h1>
+            <p>Lightweight Text-to-Speech for PDF Documents</p>
+        </div>
+
+        <div class="main-content">
+            <div class="control-panel">
+                <!-- API Configuration -->
+                <div class="api-config">
+                    <div class="section-title">
+                        🔗 API Configuration
+                    </div>
+                    <div class="input-group">
+                        <label for="apiUrl">Ngrok API URL:</label>
+                        <input 
+                            type="text" 
+                            id="apiUrl" 
+                            placeholder="https://abc123.ngrok.io"
+                        >
+                        <div id="connectionStatus" class="status-indicator status-disconnected">
+                            Not Connected
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File Upload -->
+                <div class="upload-section">
+                    <div class="section-title">
+                        📁 Upload PDF
+                    </div>
+                    <div class="upload-area" id="uploadArea">
+                        <input type="file" id="fileInput" accept=".pdf" style="display: none;">
+                        <button class="upload-btn" id="uploadBtn">Choose PDF File</button>
+                        <div class="file-info" id="fileInfo"></div>
+                    </div>
+                </div>
+
+                <!-- Playback Controls -->
+                <div class="playback-controls">
+                    <div class="section-title">
+                        ⏯️ Playback Controls
+                    </div>
+                    <div class="control-buttons">
+                        <button class="control-btn" id="prevBtn" title="Previous">⏮️</button>
+                        <button class="control-btn play-btn" id="playBtn" title="Play/Pause">
+                            <span id="playIcon">▶️</span>
+                        </button>
+                        <button class="control-btn" id="nextBtn" title="Next">⏭️</button>
+                    </div>
+                    <div class="progress-info" id="progressInfo">
+                        Ready to play
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-panel">
+                <div class="section-title">
+                    📖 Document Text
+                </div>
+                <div class="text-content" id="textContent">
+                    <div style="text-align: center; color: #999; padding: 40px;">
+                        Upload a PDF file to see the text content here
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h3>🚀 Setup Instructions:</h3>
+            <ol>
+                <li>Run the Google Colab notebook and copy the ngrok URL</li>
+                <li>Paste the URL in the API Configuration field above</li>
+                <li>Upload a PDF file by clicking "Choose PDF File" or dragging and dropping</li>
+                <li>Click the play button to start text-to-speech</li>
+                <li>Click on any sentence to jump to that position</li>
+                <li>Use the control buttons to navigate through the document</li>
+            </ol>
+        </div>
+    </div>
+
+    <audio id="audioPlayer" style="display: none;"></audio>
+
+    <script>
+        class PDFTTSApp {
+            constructor() {
+                this.apiUrl = '';
+                this.pdfText = '';
+                this.sentences = [];
+                this.currentSentence = -1;
+                this.isPlaying = false;
+                this.isLoading = false;
+                
+                this.initializeElements();
+                this.attachEventListeners();
+            }
+
+            initializeElements() {
+                this.elements = {
+                    apiUrl: document.getElementById('apiUrl'),
+                    connectionStatus: document.getElementById('connectionStatus'),
+                    fileInput: document.getElementById('fileInput'),
+                    uploadArea: document.getElementById('uploadArea'),
+                    uploadBtn: document.getElementById('uploadBtn'),
+                    fileInfo: document.getElementById('fileInfo'),
+                    playBtn: document.getElementById('playBtn'),
+                    playIcon: document.getElementById('playIcon'),
+                    prevBtn: document.getElementById('prevBtn'),
+                    nextBtn: document.getElementById('nextBtn'),
+                    progressInfo: document.getElementById('progressInfo'),
+                    textContent: document.getElementById('textContent'),
+                    audioPlayer: document.getElementById('audioPlayer')
+                };
+            }
+
+            attachEventListeners() {
+                // API URL change
+                this.elements.apiUrl.addEventListener('input', (e) => {
+                    this.apiUrl = e.target.value.trim();
+                    this.updateConnectionStatus();
+                });
+
+                // File upload
+                this.elements.uploadBtn.addEventListener('click', () => {
+                    this.elements.fileInput.click();
+                });
+
+                this.elements.fileInput.addEventListener('change', (e) => {
+                    this.handleFileUpload(e.target.files[0]);
+                });
+
+                // Drag and drop
+                this.elements.uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.elements.uploadArea.classList.add('dragover');
+                });
+
+                this.elements.uploadArea.addEventListener('dragleave', () => {
+                    this.elements.uploadArea.classList.remove('dragover');
+                });
+
+                this.elements.uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.elements.uploadArea.classList.remove('dragover');
+                    const file = e.dataTransfer.files[0];
+                    if (file && file.type === 'application/pdf') {
+                        this.handleFileUpload(file);
+                    }
+                });
+
+                // Playback controls
+                this.elements.playBtn.addEventListener('click', () => {
+                    this.handlePlayPause();
+                });
+
+                this.elements.prevBtn.addEventListener('click', () => {
+                    this.handlePrevious();
+                });
+
+                this.elements.nextBtn.addEventListener('click', () => {
+                    this.handleNext();
+                });
+
+                // Audio events
+                this.elements.audioPlayer.addEventListener('ended', () => {
+                    this.handleAudioEnded();
+                });
+
+                this.elements.audioPlayer.addEventListener('play', () => {
+                    this.isPlaying = true;
+                    this.updatePlayButton();
+                });
+
+                this.elements.audioPlayer.addEventListener('pause', () => {
+                    this.isPlaying = false;
+                    this.updatePlayButton();
+                });
+            }
+
+            updateConnectionStatus() {
+                const isConnected = this.apiUrl.length > 0 && this.apiUrl.startsWith('http');
+                this.elements.connectionStatus.textContent = isConnected ? 'Connected' : 'Not Connected';
+                this.elements.connectionStatus.className = `status-indicator ${isConnected ? 'status-connected' : 'status-disconnected'}`;
+            }
+
+            async handleFileUpload(file) {
+                if (!file || file.type !== 'application/pdf') {
+                    alert('Please select a valid PDF file');
+                    return;
+                }
+
+                this.setLoading(true);
+                this.elements.fileInfo.textContent = `Processing: ${file.name}`;
+
+                try {
+                    // Actual PDF text extraction using PDF.js
+                    const fileReader = new FileReader();
+                    fileReader.onload = async (e) => {
+                        try {
+                            const typedarray = new Uint8Array(e.target.result);
+                            const pdf = await pdfjsLib.getDocument({ data: typedarray }).promise;
+                            let extractedText = '';
+                            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                                const page = await pdf.getPage(pageNum);
+                                const textContent = await page.getTextContent();
+                                const pageText = textContent.items.map(item => item.str).join(' ');
+                                extractedText += pageText + '\n';
+                            }
+                            this.pdfText = extractedText.trim();
+                            this.sentences = this.splitIntoSentences(this.pdfText);
+                            this.renderTextContent();
+                            this.elements.fileInfo.innerHTML = `✅ Loaded: ${file.name} (${this.sentences.length} sentences)`;
+                            this.elements.progressInfo.textContent = `Ready to play ${this.sentences.length} sentences`;
+                        } catch (error) {
+                            console.error('Error extracting PDF text:', error);
+                            this.elements.fileInfo.textContent = '❌ Error extracting PDF text';
+                        } finally {
+                            this.setLoading(false);
+                        }
+                    };
+                    fileReader.onerror = () => {
+                        this.elements.fileInfo.textContent = '❌ Error reading file';
+                        this.setLoading(false);
+                    };
+                    fileReader.readAsArrayBuffer(file);
+                } catch (error) {
+                    console.error('Error processing PDF:', error);
+                    this.elements.fileInfo.textContent = '❌ Error processing file';
+                    this.setLoading(false);
+                }
+            }
+
+            splitIntoSentences(text) {
+                const sentences = text.match(/[^\.!?]+[\.!?]+/g) || [text];
+                return sentences.map((sentence, index) => ({
+                    text: sentence.trim(),
+                    index,
+                    startPos: text.indexOf(sentence.trim()),
+                    endPos: text.indexOf(sentence.trim()) + sentence.trim().length
+                }));
+            }
+
+            renderTextContent() {
+                if (this.sentences.length === 0) {
+                    this.elements.textContent.innerHTML = `
+                        <div style="text-align: center; color: #999; padding: 40px;">
+                            Upload a PDF file to see the text content here
+                        </div>
+                    `;
+                    return;
+                }
+
+                const html = this.sentences.map((sentence, index) => `
+                    <span class="sentence" data-index="${index}">
+                        ${sentence.text}
+                    </span>
+                `).join('');
+
+                this.elements.textContent.innerHTML = html;
+
+                // Add click listeners to sentences
+                this.elements.textContent.querySelectorAll('.sentence').forEach(el => {
+                    el.addEventListener('click', (e) => {
+                        const index = parseInt(e.target.getAttribute('data-index'));
+                        this.jumpToSentence(index);
+                    });
+                });
+            }
+
+            updateSentenceHighlight() {
+                this.elements.textContent.querySelectorAll('.sentence').forEach((el, index) => {
+                    el.classList.remove('active', 'playing');
+                    if (index === this.currentSentence) {
+                        el.classList.add('active');
+                        if (this.isPlaying) {
+                            el.classList.add('playing');
+                        }
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            }
+
+            async synthesizeSpeech(text) {
+                if (!this.apiUrl) {
+                    alert('Please enter your ngrok API URL');
+                    return null;
+                }
+
+                try {
+                    const response = await fetch(`${this.apiUrl}synthesize`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            text: text,
+                            voice_description: "A clear, natural female voice speaking at a moderate pace."
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        const audioBytes = atob(data.audio);
+                        const audioArray = new Uint8Array(audioBytes.length);
+                        for (let i = 0; i < audioBytes.length; i++) {
+                            audioArray[i] = audioBytes.charCodeAt(i);
+                        }
+                        const audioBlob = new Blob([audioArray], { type: 'audio/wav' });
+                        return URL.createObjectURL(audioBlob);
+                    }
+                    
+                    throw new Error('Synthesis failed');
+                } catch (error) {
+                    console.error('TTS Error:', error);
+                    alert('Failed to synthesize speech. Check your API URL and connection.');
+                    return null;
+                }
+            }
+
+            async playCurrentSentence() {
+                if (this.currentSentence >= this.sentences.length || this.currentSentence < 0) return;
+                
+                this.setLoading(true);
+                const sentence = this.sentences[this.currentSentence];
+                
+                try {
+                    const audioUrl = await this.synthesizeSpeech(sentence.text);
+                    
+                    if (audioUrl) {
+                        this.elements.audioPlayer.src = audioUrl;
+                        await this.elements.audioPlayer.play();
+                        this.updateSentenceHighlight();
+                        this.elements.progressInfo.textContent = `Playing sentence ${this.currentSentence + 1} of ${this.sentences.length}`;
+                    }
+                } catch (error) {
+                    console.error('Playback error:', error);
+                } finally {
+                    this.setLoading(false);
+                }
+            }
+
+            async handlePlayPause() {
+                if (!this.pdfText || this.sentences.length === 0) {
+                    alert('Please upload a PDF file first');
+                    return;
+                }
+
+                if (this.isPlaying) {
+                    this.elements.audioPlayer.pause();
+                } else {
+                    if (this.currentSentence === -1) {
+                        this.currentSentence = 0;
+                    }
+                    await this.playCurrentSentence();
+                }
+            }
+
+            handlePrevious() {
+                if (this.currentSentence > 0) {
+                    this.currentSentence--;
+                    this.updateSentenceHighlight();
+                    if (this.isPlaying) {
+                        this.playCurrentSentence();
+                    }
+                    this.elements.progressInfo.textContent = `Sentence ${this.currentSentence + 1} of ${this.sentences.length}`;
+                }
+            }
+
+            handleNext() {
+                if (this.currentSentence < this.sentences.length - 1) {
+                    this.currentSentence++;
+                    this.updateSentenceHighlight();
+                    if (this.isPlaying) {
+                        this.playCurrentSentence();
+                    }
+                    this.elements.progressInfo.textContent = `Sentence ${this.currentSentence + 1} of ${this.sentences.length}`;
+                }
+            }
+
+            handleAudioEnded() {
+                if (this.currentSentence < this.sentences.length - 1) {
+                    this.currentSentence++;
+                    this.playCurrentSentence();
+                } else {
+                    this.isPlaying = false;
+                    this.updatePlayButton();
+                    this.elements.progressInfo.textContent = 'Playback completed';
+                    this.currentSentence = -1;
+                    this.updateSentenceHighlight();
+                }
+            }
+
+            jumpToSentence(index) {
+                this.currentSentence = index;
+                this.updateSentenceHighlight();
+                if (this.isPlaying) {
+                    this.playCurrentSentence();
+                }
+                this.elements.progressInfo.textContent = `Sentence ${index + 1} of ${this.sentences.length}`;
+            }
+
+            updatePlayButton() {
+                if (this.isLoading) {
+                    this.elements.playIcon.innerHTML = '<div class="loading"></div>';
+                } else {
+                    this.elements.playIcon.textContent = this.isPlaying ? '⏸️' : '▶️';
+                }
+                
+                this.elements.playBtn.disabled = this.isLoading;
+                this.elements.prevBtn.disabled = this.sentences.length === 0 || this.currentSentence <= 0;
+                this.elements.nextBtn.disabled = this.sentences.length === 0 || this.currentSentence >= this.sentences.length - 1;
+            }
+
+            setLoading(loading) {
+                this.isLoading = loading;
+                this.updatePlayButton();
+                this.elements.uploadBtn.disabled = loading;
+                this.elements.uploadBtn.textContent = loading ? 'Processing...' : 'Choose PDF File';
+            }
+
+            simulateDelay(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+        }
+
+        // Initialize the app when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            new PDFTTSApp();
+        });
+    </script>
+</body>
+</html>
